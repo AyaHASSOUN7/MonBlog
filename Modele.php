@@ -12,7 +12,7 @@ return $billets; }
 // Effectue la connexion à la BDD
 // Instancie et renvoie l'objet PDO associé 
 function getBdd() { 
-    $bdd = new PDO('mysql:host=localhost;dbname=monblog1;charset=utf8',
+    $bdd = new PDO('mysql:host=localhost;dbname=monblog;charset=utf8',
 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
     return $bdd;
 }
