@@ -2,8 +2,12 @@
 
 // Chargement des données
 require 'Modele.php'; 
-$billets = getBillets(); 
 
+try {
+    $billets = getBillets();
+    require 'vueAccueil.php'; 
+} 
+catch(Exception $e) { 
+    $msgErreur = $e->getMessage();
+    require 'vueErreur.php';}
 
-// Affichage 
-require 'vueAccueil.php';
