@@ -1,4 +1,5 @@
 <?php
+
 // Renvoie la liste de tous les billets, triés par identifiant décroissant
 function getBillets() {
 $bdd = getBdd();
@@ -9,10 +10,47 @@ return $billets; }
 
 
 
+
 // Effectue la connexion à la BDD
 // Instancie et renvoie l'objet PDO associé 
 function getBdd() { 
-    $bdd = new PDO('mysql:host=localhost;dbname=monblog;charset=utf8',
-'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+    $bdd = new PDO('mysql:host=localhost;dbname=monblog;charset=utf8','root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
     return $bdd;
+}
+
+// Renvoie les informations sur un billet
+function getBillet($idBillet) {
+    $bdd = getBdd();
+
+    $billet = $bdd->prepare(
+        'SELECT BIL_ID AS id, BIL_DATE AS date, 
+                BIL_TITRE AS titre, BIL_CONTENU AS contenu 
+         FROM T_BILLET
+         WHERE BIL_ID = ?'
+    );
+
+    $billet->execute([$idBillet]);
+
+    if ($billet->rowCount() == 1) {
+        return $billet->fetch(); // Accès à la première ligne de résultat
+    } else {
+        throw new Exception("Aucun billet ne correspond à l'identifiant '$idBillet'");
+    }
+}
+
+
+// Renvoie la liste des commentaires associés à un billet
+function getCommentaires($idBillet) {
+    $bdd = getBdd();
+
+    $commentaires = $bdd->prepare(
+        'SELECT COM_ID AS id, COM_DATE AS date, 
+                COM_AUTEUR AS auteur, COM_CONTENU AS contenu 
+         FROM T_COMMENTAIRE
+         WHERE BIL_ID = ?'
+    );
+
+    $commentaires->execute([$idBillet]);
+
+    return $commentaires->fetchAll();
 }
