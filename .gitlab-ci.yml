@@ -1,76 +1,43 @@
+image: docker:latest
+
 stages:
-  - lint
+  - validate
   - build
 
-# Simple PHP syntax lint across the repo
-php:lint:
-  stage: lint
-  image: php:8.2-cli
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+variables:
+  # Local, registry-independent image tag for builds
+  IMAGE_TAG: "mon_blog:$CI_COMMIT_SHORT_SHA"
+
+# Validate PHP syntax across the repository
+validate:
+  image: php:8.1-cli
+  stage: validate
   script:
     - php -v
-    # Lint all PHP files (fails the job on syntax error)
     - |
-      set -e
-      if command -v find >/dev/null 2>&1; then
-        echo "Linting PHP files..."
-        # Use -print0 to handle spaces and xargs -0 for safety
-        if find . -type f -name "*.php" -print0 | xargs -0 -n1 -P4 php -l; then
-          echo "PHP lint passed"
-        else
-          echo "PHP lint failed" >&2
-          exit 1
-        fi
+      # Find and lint all PHP files; exit non-zero on syntax errors
+      FILES=$(find . -type f -name "*.php" -print)
+      if [ -z "$FILES" ]; then
+        echo "No PHP files found to lint.";
       else
-        echo "find command not available" >&2
-        exit 1
+        echo "$FILES" | xargs -n1 -I{} sh -c 'php -l "{}"'
       fi
 
-image:build:
+# Build Docker image locally (no push)
+build:
   stage: build
-  image: docker:24
+  image: docker:latest
   services:
-    - name: docker:24-dind
-      command: ["--mtu=1460"]
+    - name: docker:dind
+      alias: docker
   variables:
-    DOCKER_HOST: tcp://docker:2375
+    # Scoped to build job only (DinD settings)
     DOCKER_TLS_CERTDIR: ""
-    DOCKER_DRIVER: overlay2
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    DOCKER_HOST: "tcp://docker:2375"
   before_script:
-    - echo "Logging into GitLab Container Registry: $CI_REGISTRY"
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker info
   script:
-    - |
-      set -euo pipefail
-      IMAGE_SHA_TAG="$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
-      echo "Building image $IMAGE_SHA_TAG"
-      docker build -t "$IMAGE_SHA_TAG" .
-      echo "Pushing $IMAGE_SHA_TAG"
-      docker push "$IMAGE_SHA_TAG"
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        IMAGE_LATEST_TAG="$CI_REGISTRY_IMAGE:latest"
-        echo "Tagging and pushing $IMAGE_LATEST_TAG"
-        docker tag "$IMAGE_SHA_TAG" "$IMAGE_LATEST_TAG"
-        docker push "$IMAGE_LATEST_TAG"
-      fi
-  needs: ["php:lint"]
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      dotenv: build.env
-  after_script:
-    - |
-      # Export a simple artifact with the built image reference
-      echo "IMAGE_SHA_TAG=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" > build.env
-
-# Notes:
-# - Deployment is not included because the target platform (e.g., server, Kubernetes, or GitLab Deployments)
-#   is not specified. Add a deploy stage tailored to your environment when ready.
-# - The Dockerfile in this repo builds a PHP-Apache image that copies the app under /var/www/html.
-# - The docker-compose.yaml is intended for local development and is not used in CI.
+    - docker build -t "$IMAGE_TAG" .
+  tags: []
+  only:
+    - branches
