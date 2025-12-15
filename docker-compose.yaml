@@ -1,0 +1,40 @@
+version: "3.9"
+
+services:
+  # Service Base de données
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    # On charge tout depuis le fichier .env, c'est plus simple et ça évite les erreurs
+    env_file: .env
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./MonBlog.sql:/docker-entrypoint-initdb.d/MonBlog.sql:ro
+    
+  # Service Web (PHP/Apache)
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      - db
+    ports:
+      - "${WEB_HTTP_PORT}:80"
+    volumes:
+      - ./:/var/www/html
+
+  # Service PhpMyAdmin
+  phpmyadmin:
+    image: phpmyadmin:5
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      - PMA_HOST=db
+      - PMA_PORT=3306
+      - UPLOAD_LIMIT=64M
+    ports:
+      - "${ADMINER_HTTP_PORT}:80"
+
+volumes:
+  db_data:
