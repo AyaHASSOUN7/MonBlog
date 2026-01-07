@@ -8,7 +8,7 @@ function getCommentaires($idBillet) {
     $commentaires->execute(array($idBillet));
     return $commentaires;
 }
-// ajouter un commentaire pour tester
+// ajouter un commentaire pour le test
 // Renvoie les informations sur un billet
 function getBillet($idBillet) {
     $bdd = getBdd();
